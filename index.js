@@ -1,3 +1,5 @@
+/* eslint-env es6 */
+
 'use strict';
 
 var assert = require('assert');
@@ -384,21 +386,33 @@ function mockDateObjectToString() {
   return orig_object_toString.call(this);
 }
 
-function register(new_timezone, glob) {
-  if (!glob) {
-    if (typeof window !== 'undefined') {
-      glob = window;
-    } else {
-      glob = global;
-    }
+// A Node test environment can have a separate browser window with its own Date.
+var originalDates = new WeakMap();
+
+function forEachGlobal(glob, fn) {
+  if (glob) {
+    fn(glob);
+    return;
   }
+  if (typeof window !== 'undefined' && window.Date) {
+    fn(window);
+  }
+  if (typeof global !== 'undefined' && global.Date) {
+    fn(global);
+  }
+}
+
+function register(new_timezone, glob) {
   timezone = new_timezone || 'US/Pacific';
   offsets = getAllOffsets(timezone);
-  if (glob.Date !== MockDate) {
-    _Date = glob.Date;
-    exports._Date = glob.Date;
-  }
-  glob.Date = MockDate;
+  forEachGlobal(glob, function (target) {
+    if (target.Date !== MockDate) {
+      originalDates.set(target, target.Date);
+      _Date = target.Date;
+      exports._Date = target.Date;
+      target.Date = MockDate;
+    }
+  });
   if (!orig_object_toString) {
     orig_object_toString = Object.prototype.toString;
     Object.prototype.toString = mockDateObjectToString;
@@ -408,17 +422,12 @@ function register(new_timezone, glob) {
 exports.register = register;
 
 function unregister(glob) {
-  if (!glob) {
-    if (typeof window !== 'undefined') {
-      glob = window;
-    } else {
-      glob = global;
+  forEachGlobal(glob, function (target) {
+    if (target.Date === MockDate && originalDates.has(target)) {
+      target.Date = originalDates.get(target);
+      originalDates.delete(target);
     }
-  }
-  if (glob.Date === MockDate) {
-    assert(_Date);
-    glob.Date = _Date;
-  }
+  });
 }
 
 exports.unregister = unregister;
