@@ -1,5 +1,3 @@
-/* eslint-env es6 */
-
 'use strict';
 
 var assert = require('assert');
@@ -387,7 +385,16 @@ function mockDateObjectToString() {
 }
 
 // A Node test environment can have a separate browser window with its own Date.
-var originalDates = new WeakMap();
+var originalDates = [];
+
+function findOriginalDate(target) {
+  for (var ii = 0; ii < originalDates.length; ++ii) {
+    if (originalDates[ii].target === target) {
+      return ii;
+    }
+  }
+  return -1;
+}
 
 function forEachGlobal(glob, fn) {
   if (glob) {
@@ -407,7 +414,11 @@ function register(new_timezone, glob) {
   offsets = getAllOffsets(timezone);
   forEachGlobal(glob, function (target) {
     if (target.Date !== MockDate) {
-      originalDates.set(target, target.Date);
+      var index = findOriginalDate(target);
+      originalDates[index === -1 ? originalDates.length : index] = {
+        target: target,
+        Date: target.Date,
+      };
       _Date = target.Date;
       exports._Date = target.Date;
       target.Date = MockDate;
@@ -423,9 +434,10 @@ exports.register = register;
 
 function unregister(glob) {
   forEachGlobal(glob, function (target) {
-    if (target.Date === MockDate && originalDates.has(target)) {
-      target.Date = originalDates.get(target);
-      originalDates.delete(target);
+    var index = findOriginalDate(target);
+    if (target.Date === MockDate && index !== -1) {
+      target.Date = originalDates[index].Date;
+      originalDates.splice(index, 1);
     }
   });
 }

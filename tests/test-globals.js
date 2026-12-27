@@ -44,3 +44,14 @@ assert.strictEqual(global.Date, WindowDate);
 global.Date = MockDate;
 timezone_mock.unregister();
 assert.strictEqual(global.Date, RealDate);
+
+// Explicit globals can be registered together and restored independently.
+var first = { Date: RealDate };
+var second = { Date: WindowDate };
+timezone_mock.register('UTC', first);
+timezone_mock.register('UTC', second);
+timezone_mock.unregister(first);
+assert.strictEqual(first.Date, RealDate);
+assert.strictEqual(second.Date, MockDate);
+timezone_mock.unregister(second);
+assert.strictEqual(second.Date, WindowDate);
