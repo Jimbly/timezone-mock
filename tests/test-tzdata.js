@@ -32,3 +32,15 @@ for (const [tzname, def] of Object.entries(timezone_mock.tzdata)) {
     timezone_mock.unregister();
   }
 }
+
+// A zero offset should compare like native Date's +0, even under Object.is.
+for (const zone of ['UTC', 'Etc/GMT', 'Etc/GMT+0', 'Etc/GMT-0', 'Europe/London']) {
+  timezone_mock.register(zone);
+  try {
+    assert.strictEqual(new Date('2021-01-15T12:00:00Z').getTimezoneOffset(), 0);
+    assert.strictEqual(new Date('2021-07-15T12:00:00Z').getTimezoneOffset(), zone === 'Europe/London' ? -60 : 0);
+    assert(Number.isNaN(new Date(NaN).getTimezoneOffset()));
+  } finally {
+    timezone_mock.unregister();
+  }
+}

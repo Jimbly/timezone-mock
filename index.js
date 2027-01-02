@@ -291,7 +291,8 @@ MockDate.prototype.getTimezoneOffset = function () {
   if (Number.isNaN(this.d.getTime())) {
     return NaN;
   }
-  return this.calcTZO() * 60;
+  var offset = this.calcTZO();
+  return offset === 0 ? 0 : offset * 60;
 };
 
 MockDate.prototype.toString = function () {
